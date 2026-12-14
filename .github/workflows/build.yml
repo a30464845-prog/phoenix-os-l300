@@ -6,7 +6,7 @@ on:
       iso_url:
         description: 'Phoenix OS 7.1 (x86) Direct ISO Download URL'
         required: true
-        default: 'https://archive.org/download/phoenix-os-installer-v221/SuperPhoenixBR_rev_2.0--m17.1.5-k4.9.24--19-10-09--32bit-no-sse4.1%26sse4.2--igords898.iso'
+        default: 'https://archive.org'
 
 permissions:
   contents: write
@@ -23,12 +23,12 @@ jobs:
       - name: Install required tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y p7zip-full squashfs-tools xorriso isolinux syslinux-utils wget e2fsprogs
+          sudo apt-get install -y p7zip-full squashfs-tools xorriso isolinux syslinux-utils aria2 e2fsprogs
 
-      - name: Download Phoenix OS 7.1 ISO
+      - name: Fast Download Phoenix OS 7.1 ISO (16x Speed)
         run: |
           mkdir -p work/iso work/squashfs work/img
-          wget -L --progress=dot:giga --user-agent="Mozilla/5.0" -O phoenix.iso "${{ github.event.inputs.iso_url }}"
+          aria2c -x 16 -s 16 -k 1M --max-tries=5 --retry-wait=3 --summary-interval=10 --user-agent="Mozilla/5.0" -o phoenix.iso "${{ github.event.inputs.iso_url }}"
           FILE_SIZE=$(stat -c%s "phoenix.iso")
           echo "Downloaded file size: $FILE_SIZE bytes"
           if [ "$FILE_SIZE" -lt 500000000 ]; then
@@ -49,7 +49,7 @@ jobs:
 
       - name: Apply Toshiba L300 ACPI, Graphics & 2GB RAM Fixes
         run: |
-          # 1. Patch GRUB & ISOLINUX boot flags for Toshiba L300
+          # 1. Patch GRUB & ISOLINUX boot flags for Toshiba L300 (ACPI + Intel GMA 4500M)
           for cfg in work/iso/boot/grub/grub.cfg work/iso/isolinux/isolinux.cfg; do
             if [ -f "$cfg" ]; then
               sed -i 's/SRC= DATA=/SRC= DATA= acpi=noirq pci=noacpi i915.modeset=1 video=LVDS-1:d/g' "$cfg"
